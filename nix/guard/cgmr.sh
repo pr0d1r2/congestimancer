@@ -56,7 +56,8 @@ cgmr="$target/debug/cgmr"
 # lock and probes again: another shim may have rebuilt the binary already.
 if ! "$cgmr" --version >/dev/null 2>&1; then
   exec 9>"$target.lock"
-  flock 9
+  # Without flock the recovery runs unlocked: a racing shim may rebuild twice.
+  if command -v flock >/dev/null 2>&1; then flock 9; fi
   if ! "$cgmr" --version >/dev/null 2>&1; then
     rm -rf "$target"
     if ! cargo build --quiet --manifest-path "$root/Cargo.toml" --target-dir "$target" --bin cgmr >&2 ||
