@@ -52,14 +52,21 @@ cgmr="$target/debug/cgmr"
 
 # A binary left by another toolchain or checkout (a dead ELF interpreter,
 # "required file not found") builds as fresh yet cannot run: clear the
-# target dir and build once more.
+# target dir and build once more. Shims run in parallel, so recovery takes a
+# lock and probes again: another shim may have rebuilt the binary already.
 if ! "$cgmr" --version >/dev/null 2>&1; then
-  rm -rf "$target"
-  if ! cargo build --quiet --manifest-path "$root/Cargo.toml" --target-dir "$target" --bin cgmr >&2 ||
-    ! "$cgmr" --version >/dev/null 2>&1; then
-    [ "${#cmd[@]}" -eq 0 ] || echo "cgmr.sh: cgmr does not run; running ungated (.:V1)." >&2
-    ungated "cgmr does not run"
+  exec 9>"$target.lock"
+  flock 9
+  if ! "$cgmr" --version >/dev/null 2>&1; then
+    rm -rf "$target"
+    if ! cargo build --quiet --manifest-path "$root/Cargo.toml" --target-dir "$target" --bin cgmr >&2 ||
+      ! "$cgmr" --version >/dev/null 2>&1; then
+      exec 9>&-
+      [ "${#cmd[@]}" -eq 0 ] || echo "cgmr.sh: cgmr does not run; running ungated (.:V1)." >&2
+      ungated "cgmr does not run"
+    fi
   fi
+  exec 9>&-
 fi
 if [ "${#cmd[@]}" -eq 0 ]; then
   exec "$cgmr" "${switches[@]}"
