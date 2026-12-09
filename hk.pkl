@@ -5,7 +5,16 @@ amends "pkl/Config.pkl"
 // (excludes, depends) by amending a step by its id.
 import "hk.pklith.pkl" as generated
 
-local all = (generated.steps) { ...generated.push }
+// The push steps that build into the shared target/debug run after
+// cargo-test (nix:V17): cargo's directory lock covers the build, not the run,
+// so a sibling cargo that rebuilds a test unit pulls its binary from under
+// cargo-test ("never executed", ENOENT).
+local steps = (generated.steps) { ...generated.push }
+
+local all = (steps) {
+  ["rustdoc"] { depends = List("cargo-test") }
+  ["no-default-features"] { depends = List("cargo-test") }
+}
 
 hooks {
   ["pre-commit"] {
