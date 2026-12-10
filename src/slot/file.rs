@@ -76,6 +76,11 @@ pub(crate) fn publish(
     Ok(file)
 }
 
+/// Whether no one holds the `flock` on `file`, probed by taking it.
+pub(crate) fn lock_is_free(file: &File) -> io::Result<bool> {
+    try_lock_exclusive(file)
+}
+
 /// Whether the holder of `path` is gone: its lock is free (or the file
 /// already is). A dead file is removed.
 pub(crate) fn reap_if_dead(path: &Path) -> io::Result<bool> {
