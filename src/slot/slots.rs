@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::path::PathBuf;
 
-use super::file::open_lock;
+use super::file::{lock_is_free, open_lock};
 use super::{LockDir, SlotError};
 use crate::sys::try_lock_exclusive;
 use crate::units::{Count, Name};
@@ -82,7 +82,9 @@ pub fn live_holders(
 ) -> Result<u64, SlotError> {
     let mut held: u64 = 0;
     for index in 0..slots.0 {
-        if try_slot(dir, key, index)?.is_none() {
+        let path = slot_path(dir, key, index);
+        let file = open_lock(&path).map_err(|e| SlotError::io(&path, &e))?;
+        if !lock_is_free(&file).map_err(|e| SlotError::io(&path, &e))? {
             held = held.saturating_add(1);
         }
     }
