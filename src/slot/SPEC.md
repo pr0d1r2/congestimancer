@@ -78,3 +78,4 @@ T11|x|crew files for `--govern` turns|V13
 
 id|date|cause|fix
 B1|2026-10-15|tests asserted lock free right after drop; another test thread's spawn copies ∀ fds until exec ∴ flock lags ~1ms|V11
+B2|2026-12-10|`live_holders` probe took flock & only closed fd; child forked meanwhile kept copy till exec ∴ `try_alone` claim found K held, asked gates (macOS CI red: `a_run_alone_with_its_key_starts_without_asking_the_host`)|probe `lock_is_free` unlocks (`LOCK_UN`) before close ∴ ⊥ fd copy holds it; V12

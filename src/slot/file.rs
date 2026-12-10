@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::sys::try_lock_exclusive;
+use crate::sys::{try_lock_exclusive, unlock};
 
 /// How long a short-held lock (a counter, a start log) is waited for.
 const LOCK_WAIT: Duration = Duration::from_secs(5);
@@ -76,9 +76,16 @@ pub(crate) fn publish(
     Ok(file)
 }
 
-/// Whether no one holds the `flock` on `file`, probed by taking it.
+/// Whether no one holds the `flock` on `file`, probed by taking it and
+/// giving it straight back: a child forked meanwhile holds a copy of the
+/// descriptor until it execs, and closing ours alone would leave the
+/// lock held in that copy (src/slot:V12).
 pub(crate) fn lock_is_free(file: &File) -> io::Result<bool> {
-    try_lock_exclusive(file)
+    if !try_lock_exclusive(file)? {
+        return Ok(false);
+    }
+    unlock(file)?;
+    Ok(true)
 }
 
 /// Whether the holder of `path` is gone: its lock is free (or the file
