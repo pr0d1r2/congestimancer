@@ -9,6 +9,10 @@ is a development series, not for production.
 
 ## [Unreleased]
 
+- `--alone-passes` no longer asks the gates now and then when the key has
+  no holder: the check for live holders gave its probe lock back only on
+  close, so a child forked at that moment kept the slot looking held.
+
 ### Security
 
 - rustix 1.1.5 to 1.1.6 for RUSTSEC-2026-0486 (its xattr functions marked
