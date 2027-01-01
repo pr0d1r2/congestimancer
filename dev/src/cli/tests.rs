@@ -1,4 +1,5 @@
 use super::run;
+use crate::io::isolate;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -7,7 +8,7 @@ fn scratch(name: &str) -> PathBuf {
         .join(format!("cgmr-dev-cli-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(&dir);
-    let _ = Command::new("git")
+    let _ = isolate(&mut Command::new("git"))
         .args(["init", "-q"])
         .current_dir(&dir)
         .output();

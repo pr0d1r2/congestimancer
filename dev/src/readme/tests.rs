@@ -1,4 +1,5 @@
 use super::run_verb;
+use crate::io::isolate;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -17,7 +18,10 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let _ = Command::new("git").args(args).current_dir(repo).output();
+    let _ = isolate(&mut Command::new("git"))
+        .args(args)
+        .current_dir(repo)
+        .output();
 }
 
 const FILES: [(&str, &str); 7] = [
