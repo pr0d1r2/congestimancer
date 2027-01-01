@@ -247,8 +247,8 @@ push: Mapping<String, Config.Step> = new {
     fix = "bash nix/guard/coverage.sh --fix"
   }
   ["bench"] {
-    glob = List("**/*.rs", "Cargo.toml", "Cargo.lock", "nix/guard/bench.sh")
-    check = #"command -v bash >/dev/null 2>&1 || { echo 'bench: bash is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; bash nix/guard/bench.sh || { echo 'bench: cgmr'\''s own cost is over budget: CPU per round, peak RSS or cold start (src/wait:V10, nix:V25)' >&2; exit 1; }"#
+    glob = List("**/*.rs", "Cargo.toml", "Cargo.lock", "nix/guard/bench.sh", "nix/guard/bench-test.sh")
+    check = #"command -v bash >/dev/null 2>&1 || { echo 'bench: bash is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; bash nix/guard/bench-test.sh && bash nix/guard/bench.sh || { echo 'bench: cgmr'\''s own cost is over budget: CPU per round, peak RSS or cold start (src/wait:V10, nix:V25)' >&2; exit 1; }"#
   }
   ["pklith-check"] {
     glob = List("**/*")
