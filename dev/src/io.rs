@@ -29,11 +29,48 @@ pub(crate) fn run(
 }
 
 fn spawn(repo: &Path, program: &str, args: &[&str]) -> Result<Output, Failed> {
-    Command::new(program)
-        .args(args)
-        .current_dir(repo)
+    let mut command = Command::new(program);
+    command.args(args).current_dir(repo);
+    #[cfg(test)]
+    isolate(&mut command);
+    command
         .output()
         .map_err(|e| (2, format!("cannot run {program}: {e}")))
+}
+
+/// git's repository-local variables, as `git rev-parse --local-env-vars`
+/// lists them.
+#[cfg(test)]
+const LOCAL_ENV: [&str; 15] = [
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+];
+
+/// `command` without git's repository-local variables, so a test's git
+/// finds its scratch repository from the directory it runs in even when
+/// the suite runs under a git hook, which exports the hooked repository's
+/// `GIT_DIR` and `GIT_INDEX_FILE` (dev:B1). Tests only: the tool itself
+/// runs under those hooks and must honour them, since `git commit -a`
+/// points `GIT_INDEX_FILE` at a temporary index the changelog rule reads.
+#[cfg(test)]
+pub(crate) fn isolate(command: &mut Command) -> &mut Command {
+    for name in LOCAL_ENV {
+        command.env_remove(name);
+    }
+    command
 }
 
 /// `git show OBJECT` in `repo`, or empty text when git has no such object

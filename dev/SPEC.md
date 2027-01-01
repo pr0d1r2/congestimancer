@@ -35,3 +35,4 @@ T4|x|AGENTS step table generator + check|V3
 ## §B BUGS
 
 id|date|cause|fix
+B1|2027-01-01|tests' git inherited hook `GIT_DIR`, hit pushed repo|test git drops repo env

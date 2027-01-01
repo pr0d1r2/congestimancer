@@ -1,4 +1,5 @@
 use super::{changelog, commit_msg};
+use crate::io::isolate;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -15,7 +16,7 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn git(repo: &Path, args: &[&str]) {
-    let _ = Command::new("git")
+    let _ = isolate(&mut Command::new("git"))
         .args(["-c", "user.name=t", "-c", "user.email=t@t"])
         .args(args)
         .current_dir(repo)
