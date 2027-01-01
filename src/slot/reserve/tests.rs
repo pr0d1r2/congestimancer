@@ -4,6 +4,7 @@ use std::io;
 use super::{Reservation, reserved_total};
 use crate::slot::LockDir;
 use crate::slot::scratch::{Scratch, eventually};
+use crate::sys::try_lock_shared;
 use crate::units::Bytes;
 
 fn reserve(dir: &LockDir, n: u64) -> io::Result<Reservation> {
@@ -124,5 +125,19 @@ fn only_a_reservation_name_can_be_joined() -> io::Result<()> {
     for name in ["", "+mem.", "+slot.k.0", "../+mem.1.0", inside.as_str()] {
         assert!(join(&dir, name).is_err(), "{name:?} was joined");
     }
+    Ok(())
+}
+
+#[test]
+fn an_unreadable_reservation_cannot_be_joined() -> io::Result<()> {
+    let scratch = Scratch::new("reserve-join-junk")?;
+    let dir = scratch.lock_dir()?;
+    let path = scratch.path().join("+mem.1.0");
+    fs::write(&path, "junk")?;
+    let holder = fs::File::open(&path)?;
+    assert!(try_lock_shared(&holder)?);
+    assert!(join(&dir, "+mem.1.0").is_err());
+    assert!(path.exists());
+    assert_eq!(total(&dir)?, 0);
     Ok(())
 }

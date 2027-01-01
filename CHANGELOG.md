@@ -9,6 +9,14 @@ is a development series, not for production.
 
 ## [Unreleased]
 
+- A memory reservation can outlive the process that wrote it (#98).
+  `Reservation::join` lets another process hold a reservation by its
+  `Reservation::name`, and the ledger counts it until its last holder
+  ends. A launcher that asks a service manager to start its work, rather
+  than starting it as a child, can have that work join the reservation,
+  so killing the launcher no longer frees memory the work still uses.
+  The reservation lock is now a shared `flock`.
+
 - Library: `try_lock_shared` takes a shared `flock` without waiting, the
   counterpart of `try_lock_exclusive`.
 
