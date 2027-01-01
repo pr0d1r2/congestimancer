@@ -9,6 +9,9 @@ is a development series, not for production.
 
 ## [Unreleased]
 
+- Library: `try_lock_shared` takes a shared `flock` without waiting, the
+  counterpart of `try_lock_exclusive`.
+
 - `--alone-passes` no longer asks the gates now and then when the key has
   no holder: the check for live holders gave its probe lock back only on
   close, so a child forked at that moment kept the slot looking held.

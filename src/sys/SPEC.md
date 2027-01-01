@@ -102,7 +102,7 @@ T24|x|`inherit_in(&mut Command, &File)`: clear `FD_CLOEXEC` in that child only (
 T25|x|NVML `Library` only from non-null `dlopen` handle (B2)|V8
 T26|x|NVML fallback to NixOS `/run/opengl-driver/lib`|V9
 T27|x|`CgroupJob`: create below own cgroup, child enters before exec, STOP and CONT write `cgroup.freeze` 1 and 0, KILL writes `cgroup.kill`, INT TERM HUP reach ∀ pid in `cgroup.procs`; `delegated_cgroup` else `Unsupported`|V1,V2,V4
-T28|~|`try_lock_shared(&File)`: shared `flock`, ⊥ wait; coexists w/ other shared, ⊥ w/ exclusive ∵ `src/slot:V7`|V2
+T28|x|`try_lock_shared(&File)`: shared `flock`, ⊥ wait; coexists w/ other shared, ⊥ w/ exclusive ∵ `src/slot:V7`|V2
 
 ## §B BUGS
 
