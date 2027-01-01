@@ -81,6 +81,17 @@ pub fn try_lock_exclusive(file: &File) -> io::Result<bool> {
     }
 }
 
+/// Takes a shared `flock` on `file` if no other open file holds an
+/// exclusive one: `Ok(false)` when another does, without waiting. Any
+/// number of open files may hold it shared at once (src/sys:T28).
+///
+/// # Errors
+///
+/// The OS error for anything but "already locked".
+pub fn try_lock_shared(file: &File) -> io::Result<bool> {
+    try_lock_exclusive(file)
+}
+
 /// Releases this open file's `flock`.
 ///
 /// # Errors

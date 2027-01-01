@@ -45,7 +45,7 @@ pub use files::{list_dir, read_text};
 pub use forward::{Blocked, ForwardSignal, Wake, block_forwarded};
 pub use fs::{
     FsStats, device_of, inherit_in, nice, set_nice, statvfs,
-    try_lock_exclusive, unlock,
+    try_lock_exclusive, try_lock_shared, unlock,
 };
 pub use gpu::{GpuUsage, gpu_usage};
 pub use group::{GroupSignal, signal_group};

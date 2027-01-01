@@ -184,7 +184,7 @@ pub use sys::{
     notify_state, nvml_gpus, own_cgroup_dir, physical_disk_stats, power_state,
     pset_load, read_text, set_io_priority, set_nice, signal_group, statvfs,
     swap_usage, sysctl_int, system_bus_connect, tcp_connect_time,
-    try_lock_exclusive, unlock, user_id, user_name, vm_stats,
+    try_lock_exclusive, try_lock_shared, unlock, user_id, user_name, vm_stats,
 };
 
 pub use units::{

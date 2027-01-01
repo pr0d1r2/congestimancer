@@ -10,7 +10,7 @@ use rustix::io::FdFlags;
 
 use super::{
     FsStats, device_of, inherit_in, nice, set_nice, statvfs,
-    try_lock_exclusive, unlock,
+    try_lock_exclusive, try_lock_shared, unlock,
 };
 
 fn raw() -> StatVfs {
@@ -106,6 +106,23 @@ fn a_second_open_file_cannot_take_a_held_lock() -> io::Result<()> {
     unlock(&first)?;
     assert!(try_lock_exclusive(&second)?);
     unlock(&second)
+}
+
+#[test]
+fn shared_locks_coexist_and_keep_an_exclusive_one_out() -> io::Result<()> {
+    let scratch = Scratch::new("flock-shared");
+    let first = scratch.open()?;
+    let second = scratch.open()?;
+    let third = scratch.open()?;
+    assert!(try_lock_shared(&first)?);
+    assert!(try_lock_shared(&second)?);
+    assert!(!try_lock_exclusive(&third)?);
+    unlock(&first)?;
+    assert!(!try_lock_exclusive(&third)?);
+    unlock(&second)?;
+    assert!(try_lock_exclusive(&third)?);
+    assert!(!try_lock_shared(&first)?);
+    unlock(&third)
 }
 
 #[test]
