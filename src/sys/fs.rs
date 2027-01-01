@@ -89,7 +89,11 @@ pub fn try_lock_exclusive(file: &File) -> io::Result<bool> {
 ///
 /// The OS error for anything but "already locked".
 pub fn try_lock_shared(file: &File) -> io::Result<bool> {
-    try_lock_exclusive(file)
+    match rustix::fs::flock(file, FlockOperation::NonBlockingLockShared) {
+        Ok(()) => Ok(true),
+        Err(rustix::io::Errno::WOULDBLOCK) => Ok(false),
+        Err(err) => Err(err.into()),
+    }
 }
 
 /// Releases this open file's `flock`.
