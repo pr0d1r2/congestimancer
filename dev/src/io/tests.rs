@@ -105,3 +105,42 @@ fn hooks_counts_steps_with_pkl() {
     let _ = std::fs::write(repo.join("hk.pkl"), "hooks = 1\n");
     assert_eq!(hooks(&repo).err().map(|e| e.0), Some(2));
 }
+
+/// A scratch repository with one commit, standing in for the repository a
+/// git hook runs for.
+fn decoy() -> PathBuf {
+    let decoy = scratch("decoy");
+    let _ = std::fs::write(decoy.join("f"), "x\n");
+    git(&decoy, &["add", "f"]);
+    git(&decoy, &["commit", "-qm", "decoy"]);
+    decoy
+}
+
+/// Every other test, rerun as a child with the env a git hook exports for
+/// `dot_git`: `GIT_DIR` and `GIT_PREFIX` on push, `GIT_INDEX_FILE` too on
+/// commit. Its report when it fails.
+fn under_hook_env(dot_git: &Path) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let out = Command::new(exe)
+        .args(["--skip", "ignore_a_hook_s_git_env", "--quiet"])
+        .env("GIT_DIR", dot_git)
+        .env("GIT_INDEX_FILE", dot_git.join("index"))
+        .env("GIT_PREFIX", "")
+        .output()
+        .map_err(|e| e.to_string())?;
+    if out.status.success() {
+        return Ok(());
+    }
+    Err(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Under a hook the tests must still act on their own scratch repositories
+/// and leave the hook's repository alone; otherwise the pre-push
+/// `cargo test` commits into the repository pushed (dev:B1).
+#[test]
+fn scratch_repositories_ignore_a_hook_s_git_env() {
+    let decoy = decoy();
+    let head = run(&decoy, "git", &["rev-parse", "HEAD"]);
+    assert_eq!(under_hook_env(&decoy.join(".git")), Ok(()));
+    assert_eq!(run(&decoy, "git", &["rev-parse", "HEAD"]), head);
+}
