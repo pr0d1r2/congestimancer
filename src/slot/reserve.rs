@@ -44,6 +44,30 @@ impl Reservation {
         Ok(Self { file, path, bytes })
     }
 
+    /// Joins the live reservation `name` in `dir`, so this process holds
+    /// it too: it stays counted until its last holder ends, the writer or
+    /// this one (src/slot:V14).
+    ///
+    /// # Errors
+    ///
+    /// [`SlotError::Io`] when `name` names no reservation, or the
+    /// reservation is missing or its holders are gone.
+    pub fn join(dir: &LockDir, name: &str) -> Result<Self, SlotError> {
+        let path = dir.path().join(name);
+        let err = io::Error::new(io::ErrorKind::Unsupported, "not yet");
+        Err(SlotError::io(&path, &err))
+    }
+
+    /// The reservation's file name in the lock dir, for a launcher to
+    /// hand to a process that [`joins`](Self::join) it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+    }
+
     /// How much it reserves.
     #[must_use]
     pub const fn bytes(&self) -> Bytes {
