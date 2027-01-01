@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::sys::{try_lock_exclusive, unlock};
+use crate::sys::{try_lock_exclusive, try_lock_shared, unlock};
 
 /// How long a short-held lock (a counter, a start log) is waited for.
 const LOCK_WAIT: Duration = Duration::from_secs(5);
@@ -60,6 +60,26 @@ pub(crate) fn publish(
     name: &str,
     content: &str,
 ) -> io::Result<File> {
+    publish_locked(dir, name, content, try_lock_exclusive)
+}
+
+/// [`publish`], locked shared, so other processes may hold the file's
+/// lock beside this one (src/slot:V14).
+pub(crate) fn publish_shared(
+    dir: &Path,
+    name: &str,
+    content: &str,
+) -> io::Result<File> {
+    publish_locked(dir, name, content, try_lock_shared)
+}
+
+/// [`publish`] with the lock `lock` takes.
+fn publish_locked(
+    dir: &Path,
+    name: &str,
+    content: &str,
+    lock: fn(&File) -> io::Result<bool>,
+) -> io::Result<File> {
     let n = NEXT_TMP.fetch_add(1, Ordering::Relaxed);
     let tmp = dir.join(format!("+tmp.{}.{n}", std::process::id()));
     let mut file = OpenOptions::new()
@@ -69,7 +89,7 @@ pub(crate) fn publish(
         .mode(0o600)
         .open(&tmp)?;
     file.write_all(content.as_bytes())?;
-    if !try_lock_exclusive(&file)? {
+    if !lock(&file)? {
         return Err(io::Error::other("a fresh file was already locked"));
     }
     fs::rename(&tmp, dir.join(name))?;

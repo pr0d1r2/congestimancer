@@ -1,14 +1,18 @@
 //! `--needs-mem X`: a reservation file per waiter, held by its `flock`
 //! until the command exits; the ledger is the sum of the live ones
-//! (src/slot:V7).
+//! (src/slot:V7). The lock is shared, so another process may join the
+//! reservation by name and keep it counted after the writer is gone
+//! (src/slot:V14).
 
 use std::fs::{self, File};
 use std::io;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::file::{publish, reap_if_dead, suffixes};
+use super::file::{publish_shared, read_all, reap_if_dead, suffixes};
 use super::{LockDir, SlotError};
+use crate::sys::{try_lock_shared, unlock};
 use crate::units::Bytes;
 
 /// The name every reservation file starts with.
@@ -18,7 +22,8 @@ const PREFIX: &str = "+mem.";
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// A memory reservation: the file `+mem.<pid>.<n>` holding the byte
-/// count, locked while this lives and removed when it drops.
+/// count, locked shared while this lives; the last holder to drop
+/// removes it.
 #[derive(Debug)]
 pub struct Reservation {
     /// The open reservation file, locked.
@@ -38,7 +43,7 @@ impl Reservation {
     pub fn write(dir: &LockDir, bytes: Bytes) -> Result<Self, SlotError> {
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
         let name = format!("{PREFIX}{}.{n}", std::process::id());
-        let file = publish(dir.path(), &name, &bytes.0.to_string())
+        let file = publish_shared(dir.path(), &name, &bytes.0.to_string())
             .map_err(|e| SlotError::io(dir.path(), &e))?;
         let path = dir.path().join(name);
         Ok(Self { file, path, bytes })
@@ -54,8 +59,16 @@ impl Reservation {
     /// reservation is missing or its holders are gone.
     pub fn join(dir: &LockDir, name: &str) -> Result<Self, SlotError> {
         let path = dir.path().join(name);
-        let err = io::Error::new(io::ErrorKind::Unsupported, "not yet");
-        Err(SlotError::io(&path, &err))
+        let joined = if is_reservation(name) {
+            join_at(&path)
+        } else {
+            Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "not the name of a memory reservation",
+            ))
+        };
+        let (file, bytes) = joined.map_err(|e| SlotError::io(&path, &e))?;
+        Ok(Self { file, path, bytes })
     }
 
     /// The reservation's file name in the lock dir, for a launcher to
@@ -83,9 +96,64 @@ impl Reservation {
 }
 
 impl Drop for Reservation {
+    /// Gives the lock back (every copy of the descriptor included,
+    /// src/slot:B2) and removes the file only when no other holder is
+    /// left (src/slot:V14).
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
+        let _ = unlock(&self.file);
+        let _ = reap_if_dead(&self.path);
     }
+}
+
+/// Whether `name` is a reservation file name, `+mem.` and digits and
+/// dots: never a path, so a join cannot leave the lock dir.
+fn is_reservation(name: &str) -> bool {
+    name.strip_prefix(PREFIX).is_some_and(|rest| {
+        !rest.is_empty()
+            && rest.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+    })
+}
+
+/// The reservation at `path` locked shared and its byte count; an error
+/// when it is missing, its holders are gone (the file is then removed)
+/// or it does not parse.
+fn join_at(path: &Path) -> io::Result<(File, Bytes)> {
+    if reap_if_dead(path)? {
+        return Err(gone());
+    }
+    let mut file = File::open(path)?;
+    if !try_lock_shared(&file)? {
+        return Err(gone());
+    }
+    let read = read_held(&mut file, path);
+    if read.is_err() {
+        unlock(&file)?;
+    }
+    read.map(|bytes| (file, bytes))
+}
+
+/// The error for a reservation with no live holder.
+fn gone() -> io::Error {
+    io::Error::new(io::ErrorKind::NotFound, "no live reservation")
+}
+
+/// The byte count of the reservation `file` holds; [`gone`] when `path`
+/// no longer names it (a reaper removed it between the probe and the
+/// lock).
+fn read_held(file: &mut File, path: &Path) -> io::Result<Bytes> {
+    let named = match fs::metadata(path) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Err(gone()),
+        named => named?,
+    };
+    let held = file.metadata()?;
+    if held.dev() != named.dev() || held.ino() != named.ino() {
+        return Err(gone());
+    }
+    let text = read_all(file)?;
+    let n = text.trim().parse().map_err(|_| {
+        io::Error::new(io::ErrorKind::InvalidData, "an unreadable reservation")
+    })?;
+    Ok(Bytes(n))
 }
 
 /// The sum of every live reservation in `dir`; a reservation whose holder

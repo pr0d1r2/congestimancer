@@ -74,7 +74,7 @@ T8|x|ordering w/ gates, settle, jitter|V9
 T9|x|slot key validation|V10
 T10|x|alone-passes|V12
 T11|x|crew files for `--govern` turns|V13
-T12|~|join a reservation|V7,V14
+T12|x|join a reservation|V7,V14
 
 ## §B BUGS
 
