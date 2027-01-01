@@ -10,6 +10,10 @@ fn reserve(dir: &LockDir, n: u64) -> io::Result<Reservation> {
     Reservation::write(dir, Bytes(n)).map_err(io::Error::other)
 }
 
+fn join(dir: &LockDir, name: &str) -> io::Result<Reservation> {
+    Reservation::join(dir, name).map_err(io::Error::other)
+}
+
 fn total(dir: &LockDir) -> io::Result<u64> {
     reserved_total(dir).map(|b| b.0).map_err(io::Error::other)
 }
@@ -56,5 +60,69 @@ fn the_sum_saturates() -> io::Result<()> {
     let _a = reserve(&dir, u64::MAX)?;
     let _b = reserve(&dir, 1)?;
     assert_eq!(total(&dir)?, u64::MAX);
+    Ok(())
+}
+
+#[test]
+fn a_reservation_is_named_in_the_ledger() -> io::Result<()> {
+    let scratch = Scratch::new("reserve-name")?;
+    let dir = scratch.lock_dir()?;
+    let held = reserve(&dir, 1)?;
+    let pid = std::process::id();
+    assert!(held.name().starts_with(&format!("+mem.{pid}.")));
+    assert!(scratch.path().join(held.name()).exists());
+    Ok(())
+}
+
+#[test]
+fn a_joined_reservation_outlives_its_writer() -> io::Result<()> {
+    let scratch = Scratch::new("reserve-join")?;
+    let dir = scratch.lock_dir()?;
+    let writer = reserve(&dir, 4_000)?;
+    let joined = join(&dir, writer.name())?;
+    assert_eq!(joined.bytes(), Bytes(4_000));
+    assert_eq!(total(&dir)?, 4_000);
+    drop(writer);
+    assert_eq!(total(&dir)?, 4_000);
+    assert_eq!(total(&dir)?, 4_000);
+    drop(joined);
+    assert_eq!(eventually(|| total(&dir), |t| *t == 0)?, 0);
+    assert_eq!(fs::read_dir(scratch.path())?.count(), 0);
+    Ok(())
+}
+
+#[test]
+fn the_writer_still_holds_after_a_joiner_goes() -> io::Result<()> {
+    let scratch = Scratch::new("reserve-join-first")?;
+    let dir = scratch.lock_dir()?;
+    let writer = reserve(&dir, 9)?;
+    drop(join(&dir, writer.name())?);
+    assert_eq!(total(&dir)?, 9);
+    drop(writer);
+    assert_eq!(eventually(|| total(&dir), |t| *t == 0)?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_dead_or_missing_reservation_cannot_be_joined() -> io::Result<()> {
+    let scratch = Scratch::new("reserve-join-dead")?;
+    let dir = scratch.lock_dir()?;
+    fs::write(scratch.path().join("+mem.1.0"), "5000")?;
+    assert!(join(&dir, "+mem.1.0").is_err());
+    assert!(!scratch.path().join("+mem.1.0").exists());
+    assert!(join(&dir, "+mem.1.1").is_err());
+    assert_eq!(total(&dir)?, 0);
+    Ok(())
+}
+
+#[test]
+fn only_a_reservation_name_can_be_joined() -> io::Result<()> {
+    let scratch = Scratch::new("reserve-join-name")?;
+    let dir = scratch.lock_dir()?;
+    let writer = reserve(&dir, 1)?;
+    let inside = format!("x/../{}", writer.name());
+    for name in ["", "+mem.", "+slot.k.0", "../+mem.1.0", inside.as_str()] {
+        assert!(join(&dir, name).is_err(), "{name:?} was joined");
+    }
     Ok(())
 }

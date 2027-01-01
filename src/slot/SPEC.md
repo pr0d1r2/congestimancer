@@ -58,6 +58,7 @@ V10: slot key = `src/units` `Name` (`src/units:V13`); cmd basename default sanit
 V11: tests: lock free after drop only once ∀ fd copies close; concurrent spawn in test process holds copies till exec ∴ test polls (bounded) for release, ⊥ asserts instant.
 V12: `--alone-passes` + `--slots`: K has no live holder → slot steps run BEFORE the gates; else gates as usual.
 V13: crew: `--govern` jobs of K each hold flock on `+gov.K+<pid>.<n>` (text `started stopped moved`, ns since epoch; 0 = running | never moved); dead file reaped, unparsable file ignored; a round reads & writes the crew under flock `+govlock.K` ∴ one job at a time. state = files + flocks (C).
+V14: `Reservation::join(dir, name)`: shared flock on live `+mem.*` `name` (⊥ path); writer's lock shared; dead|missing → error; last holder's drop removes file ∴ outlives writer.
 
 ## §T TASKS
 
@@ -73,6 +74,7 @@ T8|x|ordering w/ gates, settle, jitter|V9
 T9|x|slot key validation|V10
 T10|x|alone-passes|V12
 T11|x|crew files for `--govern` turns|V13
+T12|~|join a reservation|V7,V14
 
 ## §B BUGS
 
