@@ -11,8 +11,10 @@
 # the peak must stay <= 10 MB. On Darwin the PATH `ps` is Nix's procps,
 # which without Apple's entitlement cannot read rss and answers with its
 # keyword list; /bin/ps carries the entitlement, so it is the one sampled
-# there. A reading that is missing or not a number means the measurement
-# was not taken, and the bench fails rather than passing on 0KiB.
+# there. BENCH_PS names the ps binary instead, which bench-test.sh sets to
+# its stub: the Darwin override must not silence the self-test. A reading
+# that is missing or not a number means the measurement was not taken, and
+# the bench fails rather than passing on 0KiB.
 # COLD START: wall time of `cgmr check --load 1`, the best of up to RUNS,
 # must stay <= 20 ms. Best, not mean: a busy machine slows a run, it never
 # speeds one up, so the minimum is the cost cgmr itself adds. Sampling
@@ -94,8 +96,10 @@ children_cpu_us >"$scratch/cpu0"
 cpu0=$(<"$scratch/cpu0")
 "$cgmr" run --load 0.001 --interval "${interval_ms}ms" --timeout "${seconds}s" >/dev/null 2>&1 &
 pid=$!
-ps_bin="ps"
-case $(uname -s) in Darwin) ps_bin=/bin/ps ;; esac
+ps_bin=${BENCH_PS:-ps}
+case $(uname -s) in
+Darwin) [ "$ps_bin" != ps ] || ps_bin=/bin/ps ;;
+esac
 peak=0
 samples=0
 rss_error=

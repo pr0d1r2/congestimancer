@@ -6,11 +6,11 @@
 #
 # The bench reads peak RSS with `ps -o rss=` (on Darwin /bin/ps, since the
 # Nix procps inside `nix develop` cannot read rss and answers with its
-# keyword list instead of a number). A ps that answers garbage or nothing
-# used to leave the peak at 0KiB and pass its budget: not-checked is not
-# clean. These cases plant a stub ps on PATH and a stub cgmr that passes
-# the cold start at once and times out of its wait, so the whole bench
-# runs in well under a second:
+# keyword list instead of a number). These cases plant a stub ps and a
+# stub cgmr; the bench samples with $BENCH_PS, set to the stub ps, since
+# the PATH stub alone cannot reach past the bench's Darwin /bin/ps
+# override. The stub cgmr passes the cold start at once and times out of
+# its wait, so the whole bench runs in well under a second:
 #
 #   garbage ps output  -> bench FAILS, naming the unreadable reading
 #   ps prints nothing  -> bench FAILS: no sample was taken
@@ -41,11 +41,17 @@ printf '%s\n' "$BENCH_TEST_PS_OUTPUT"
 EOF
 chmod +x "$scratch/bin/ps"
 
+# The bench samples with $BENCH_PS; point it at the stub. On Darwin the
+# bench would otherwise take /bin/ps, which reads the stub cgmr's real RSS
+# and lets the bench pass with no stub ps involved (nix:B4).
+BENCH_PS=$scratch/bin/ps
+
 bench_out=
 bench_status=0
 run_bench() { # $1: the ps reading; sets bench_out and bench_status
-  bench_out=$(PATH="$scratch/bin:$PATH" BENCH_TEST_PS_OUTPUT=$1 \
-    bash "$bench" "$scratch/bin/cgmr" 2>&1) && bench_status=0 || bench_status=$?
+  bench_out=$(PATH="$scratch/bin:$PATH" BENCH_PS="$BENCH_PS" \
+    BENCH_TEST_PS_OUTPUT=$1 bash "$bench" "$scratch/bin/cgmr" 2>&1) &&
+    bench_status=0 || bench_status=$?
 }
 
 fail() {
