@@ -101,6 +101,6 @@ The `src` nodes are built in rounds that `sherd wave` schedules from the
 | `semver` | push | `**/*.rs` `Cargo.toml` `nix/guard/semver.sh` | - |
 | `tdd-order` | push | `**/*.rs` `nix/guard/tdd-order.sh` `nix/guard/tdd-order.exempt` | - |
 | `coverage` | push | `**/*.rs` `.coverage` `.cgmr` `nix/guard/coverage.sh` `nix/guard/cgmr.sh` | yes |
-| `bench` | push | `**/*.rs` `Cargo.toml` `Cargo.lock` `nix/guard/bench.sh` | - |
+| `bench` | push | `**/*.rs` `Cargo.toml` `Cargo.lock` `nix/guard/bench.sh` `nix/guard/bench-test.sh` | - |
 | `pklith-check` | push | `**/*` | - |
 <!-- END steps -->

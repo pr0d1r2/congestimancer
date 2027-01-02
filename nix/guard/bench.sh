@@ -8,7 +8,13 @@
 # nothing but check rounds every 10ms; its user + system CPU (bash `times`,
 # children) divided by the rounds it had time for must stay <= 5 ms.
 # RSS: the same waiting process, sampled with `ps -o rss=` every 100ms;
-# the peak must stay <= 10 MB.
+# the peak must stay <= 10 MB. On Darwin the PATH `ps` is Nix's procps,
+# which without Apple's entitlement cannot read rss and answers with its
+# keyword list; /bin/ps carries the entitlement, so it is the one sampled
+# there. BENCH_PS names the ps binary instead, which bench-test.sh sets to
+# its stub: the Darwin override must not silence the self-test. A reading
+# that is missing or not a number means the measurement was not taken, and
+# the bench fails rather than passing on 0KiB.
 # COLD START: wall time of `cgmr check --load 1`, the best of up to RUNS,
 # must stay <= 20 ms. Best, not mean: a busy machine slows a run, it never
 # speeds one up, so the minimum is the cost cgmr itself adds. Sampling
@@ -90,10 +96,28 @@ children_cpu_us >"$scratch/cpu0"
 cpu0=$(<"$scratch/cpu0")
 "$cgmr" run --load 0.001 --interval "${interval_ms}ms" --timeout "${seconds}s" >/dev/null 2>&1 &
 pid=$!
+ps_bin=${BENCH_PS:-ps}
+case $(uname -s) in
+Darwin) [ "$ps_bin" != ps ] || ps_bin=/bin/ps ;;
+esac
 peak=0
+samples=0
+rss_error=
 while kill -0 "$pid" 2>/dev/null; do
-  rss=$(ps -o rss= -p "$pid" 2>/dev/null | tr -d ' ' || true)
-  if [ -n "$rss" ] && [ "$rss" -gt "$peak" ]; then peak=$rss; fi
+  rss=$("$ps_bin" -o rss= -p "$pid" 2>/dev/null | tr -d ' ' || true)
+  case $rss in
+  # Empty with the process already gone is the loop's normal end; empty
+  # or garbage while it lives is a ps that cannot measure RSS.
+  '' | *[!0-9]*)
+    if [ -n "$rss" ] || kill -0 "$pid" 2>/dev/null; then
+      rss_error="could not read RSS from $ps_bin: got '${rss:0:60}'"
+    fi
+    ;;
+  *)
+    samples=$((samples + 1))
+    if [ "$rss" -gt "$peak" ]; then peak=$rss; fi
+    ;;
+  esac
   sleep 0.1
 done
 code=0
@@ -103,6 +127,8 @@ children_cpu_us >"$scratch/cpu1"
 cpu=$(($(<"$scratch/cpu1") - cpu0))
 rounds=$((seconds * 1000 / interval_ms))
 per_round=$((cpu / rounds))
+if [ -n "$rss_error" ]; then over "$rss_error"; fi
+if [ "$samples" -eq 0 ]; then over "took no RSS sample of the waiting run"; fi
 echo "bench: round CPU ${per_round}us over ${rounds} rounds (budget ${round_budget_us}us)"
 echo "bench: peak RSS ${peak}KiB (budget ${rss_budget_kib}KiB)"
 [ "$per_round" -le "$round_budget_us" ] || over "one --load round used ${per_round}us CPU, over ${round_budget_us}us"

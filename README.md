@@ -18,7 +18,7 @@
 [![gate steps 46 commit / 55 push](https://img.shields.io/badge/gate_steps-46_commit_%2F_55_push-6E4AFF)](hk.pkl)
 [![line coverage 96.9%](https://img.shields.io/badge/line_coverage-96.9%25-brightgreen)](.coverage)
 [![invariants 226](https://img.shields.io/badge/invariants-226-6E4AFF)](SPEC.md)
-[![bugs logged 17](https://img.shields.io/badge/bugs_logged-17-6E4AFF)](SPEC.md)
+[![bugs logged 18](https://img.shields.io/badge/bugs_logged-18-6E4AFF)](SPEC.md)
 [![federated nodes 29](https://img.shields.io/badge/federated_nodes-29-6E4AFF)](SPEC.md)
 
 [![nix flake](https://img.shields.io/badge/nix-flake-5277C3?logo=nixos&logoColor=white)](flake.nix)
